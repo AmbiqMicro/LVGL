@@ -182,6 +182,7 @@ nema_tex_format_t lv_ambiq_color_format_map_src(lv_color_format_t lvgl_cf);
 nema_tex_format_t lv_ambiq_color_format_map_des(lv_color_format_t lvgl_cf);
 uint32_t lv_ambiq_color_convert(lv_color_t color, lv_opa_t opa);
 nema_tex_format_t lv_ambiq_glyph_format_convert(lv_font_glyph_format_t format);
+const char * nema_vg_error_interpret(uint32_t error_code);
 
 void lv_ambiq_set_blend_blit(lv_draw_ambiq_unit_t * unit, uint32_t blending_mode);
 void lv_ambiq_set_blend_fill(lv_draw_ambiq_unit_t * unit, uint32_t blending_mode);
