@@ -338,6 +338,31 @@ static int32_t evaluate(lv_draw_unit_t * draw_unit, lv_draw_task_t * task)
         case LV_DRAW_TASK_TYPE_IMAGE:
             lv_draw_image_dsc_t * draw_dsc_image = task->draw_dsc;
 
+#if LV_USE_AMBIQ_VG
+            if(draw_dsc_image->header.cf == LV_COLOR_FORMAT_NEMA_TSVG) {
+                bool transformed = draw_dsc_image->rotation != 0 ||
+                                   draw_dsc_image->scale_x != LV_SCALE_NONE ||
+                                   draw_dsc_image->scale_y != LV_SCALE_NONE ||
+                                   draw_dsc_image->skew_y != 0 ||
+                                   draw_dsc_image->skew_x != 0;
+
+                if(lv_image_src_get_type(draw_dsc_image->src) != LV_IMAGE_SRC_VARIABLE ||
+                   draw_dsc_image->tile ||
+                   draw_dsc_image->bitmap_mask_src != NULL ||
+                   draw_dsc_image->clip_radius != 0 ||
+                   draw_dsc_image->recolor_opa > LV_OPA_MIN ||
+                   draw_dsc_image->opa != LV_OPA_COVER ||
+                   draw_dsc_image->blend_mode != LV_BLEND_MODE_NORMAL ||
+                   transformed) {
+                    return 0;
+                }
+
+                task->preference_score = 10;
+                task->preferred_draw_unit_id = DRAW_UNIT_ID_AMBIQ;
+                break;
+            }
+#endif
+
             nema_tex_format_t nema_cf = lv_ambiq_color_format_map_src(draw_dsc_image->header.cf);
             if(nema_cf == COLOR_FORMAT_INVALID) {
                 return 0;

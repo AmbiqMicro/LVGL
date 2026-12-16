@@ -200,6 +200,9 @@ typedef enum {
     LV_COLOR_FORMAT_NEMA_TSC12A       = 0x35,
     LV_COLOR_FORMAT_NEMA_TSC_END      = LV_COLOR_FORMAT_NEMA_TSC12A,
 
+    /* Think Silicon binary vector image. Rendered by NemaVG, not sampled as a texture. */
+    LV_COLOR_FORMAT_NEMA_TSVG         = 0x36,
+
     /*Color formats in which LVGL can render*/
 #if LV_COLOR_DEPTH == 1
     LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_I1,

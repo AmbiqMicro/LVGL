@@ -73,6 +73,12 @@ static void lv_draw_ambiq_image_core(lv_draw_task_t * t,
                                      const lv_draw_image_dsc_t * draw_dsc,
                                      const lv_area_t * coords);
 
+#if LV_USE_AMBIQ_VG
+static bool lv_draw_ambiq_tsvg_supported(const lv_draw_image_dsc_t * draw_dsc);
+static void lv_draw_ambiq_tsvg(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+                               const lv_area_t * coords);
+#endif
+
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -104,6 +110,18 @@ void lv_draw_ambiq_layer(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_ds
 void lv_draw_ambiq_image(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
                          const lv_area_t * coords)
 {
+#if LV_USE_AMBIQ_VG
+    if(draw_dsc->header.cf == LV_COLOR_FORMAT_NEMA_TSVG) {
+        if(!lv_draw_ambiq_tsvg_supported(draw_dsc)) {
+            LV_LOG_WARN("TSVG draw uses an unsupported image option");
+            return;
+        }
+
+        lv_draw_ambiq_tsvg(t, draw_dsc, coords);
+        return;
+    }
+#endif
+
     // check if the image is supported
     if((draw_dsc->blend_mode == LV_BLEND_MODE_SUBTRACTIVE) ||
        (draw_dsc->blend_mode == LV_BLEND_MODE_MULTIPLY)) {
@@ -150,6 +168,64 @@ void lv_draw_ambiq_image(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_ds
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+#if LV_USE_AMBIQ_VG
+static bool lv_draw_ambiq_tsvg_supported(const lv_draw_image_dsc_t * draw_dsc)
+{
+    bool transformed = draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE ||
+                       draw_dsc->scale_y != LV_SCALE_NONE || draw_dsc->skew_y != 0 || draw_dsc->skew_x != 0;
+
+    return lv_image_src_get_type(draw_dsc->src) == LV_IMAGE_SRC_VARIABLE &&
+           draw_dsc->tile == false &&
+           draw_dsc->bitmap_mask_src == NULL &&
+           draw_dsc->clip_radius == 0 &&
+           draw_dsc->recolor_opa <= LV_OPA_MIN &&
+           draw_dsc->opa == LV_OPA_COVER &&
+           draw_dsc->blend_mode == LV_BLEND_MODE_NORMAL &&
+           transformed == false;
+}
+
+static void lv_draw_ambiq_tsvg(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+                               const lv_area_t * coords)
+{
+    const lv_image_dsc_t * image = draw_dsc->src;
+    uint32_t tsvg_width;
+    uint32_t tsvg_height;
+
+    if(image->data == NULL) {
+        LV_LOG_ERROR("TSVG image data is NULL");
+        return;
+    }
+
+    nema_vg_get_tsvg_resolution(image->data, &tsvg_width, &tsvg_height);
+    if(tsvg_width == 0 || tsvg_height == 0) {
+        LV_LOG_ERROR("TSVG has an invalid resolution");
+        return;
+    }
+
+    lv_layer_t * layer = t->target_layer;
+    if(lv_draw_ambiq_vg_start(layer->draw_buf->header.w, layer->draw_buf->header.h) != LV_RESULT_OK) {
+        return;
+    }
+
+    nema_matrix3x3_t matrix;
+    nema_mat3x3_load_identity(matrix);
+    nema_mat3x3_scale(matrix,
+                       (float)lv_area_get_width(coords) / (float)tsvg_width,
+                       (float)lv_area_get_height(coords) / (float)tsvg_height);
+    nema_mat3x3_translate(matrix,
+                           (float)(coords->x1 - layer->buf_area.x1),
+                           (float)(coords->y1 - layer->buf_area.y1));
+    (void)nema_vg_set_global_matrix(matrix);
+
+    nema_vg_draw_tsvg(image->data);
+    if(nema_vg_get_error() != NEMA_VG_ERR_NO_ERROR) {
+        LV_LOG_ERROR("TSVG rendering failed: %s", nema_vg_error_interpret(nema_vg_get_error()));
+    }
+
+    nema_vg_reset_global_matrix();
+}
+#endif
 
 static void lv_draw_ambiq_image_core(lv_draw_task_t * t,
                                      const lv_draw_image_dsc_t * draw_dsc,
